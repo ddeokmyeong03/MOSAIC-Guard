@@ -1,10 +1,10 @@
 import type { AnalysisResult } from "@/lib/engine/types";
-import { AlertTriangle, CheckCircle, AlertCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle, AlertCircle, ArrowRightLeft } from "lucide-react";
 
 type Props = { analysis: AnalysisResult };
 
 export default function RiskSummaryCard({ analysis }: Props) {
-  const { riskLevel, riskScore, crossDocumentCount, involvedDocumentIds, riskReasons, recommendation } =
+  const { riskLevel, riskScore, crossDocumentCount, involvedDocumentIds, riskReasons, recommendation, exit } =
     analysis;
 
   const levelConfig = {
@@ -92,10 +92,41 @@ export default function RiskSummaryCard({ analysis }: Props) {
       )}
 
       {/* 권고 */}
-      <div className="bg-black/20 rounded-lg p-3">
+      <div className="bg-black/20 rounded-lg p-3 mb-3">
         <p className="text-xs text-slate-500 mb-1">검수 권고</p>
         <p className="text-xs text-slate-300 leading-relaxed">{recommendation}</p>
       </div>
+
+      {/* 두 갈래 출구 */}
+      {exit && (
+        <div className="rounded-lg border border-slate-700/50 bg-slate-900/30 p-3">
+          <div className="flex items-center gap-1.5 mb-2">
+            <ArrowRightLeft className="w-3.5 h-3.5 text-teal-400" />
+            <p className="text-xs text-teal-400 font-semibold">조치 경로 제시</p>
+          </div>
+          {exit.type === "pass" ? (
+            <p className="text-xs text-green-400">{exit.msg}</p>
+          ) : (
+            <div className="space-y-2">
+              {exit.exit_A && (
+                <div className="bg-black/20 rounded p-2">
+                  <p className="text-[10px] text-orange-400 font-semibold mb-0.5">경로 A — 우연 포함</p>
+                  <p className="text-xs text-slate-300 leading-relaxed">{exit.exit_A}</p>
+                </div>
+              )}
+              {exit.exit_B && (
+                <div className="bg-black/20 rounded p-2">
+                  <p className="text-[10px] text-blue-400 font-semibold mb-0.5">경로 B — 보안 흐름</p>
+                  <p className="text-xs text-slate-300 leading-relaxed">{exit.exit_B}</p>
+                </div>
+              )}
+              {exit.note && (
+                <p className="text-[10px] text-slate-500 italic">{exit.note}</p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

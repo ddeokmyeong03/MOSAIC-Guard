@@ -11,7 +11,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "케이스를 찾을 수 없습니다." }, { status: 404 });
   }
 
-  const analysis = analyzeCase(mosaicCase);
+  const analysis = await analyzeCase(mosaicCase);
   caseStore.update(caseId, { analysis });
 
   // 분석 완료 감사 이벤트 기록

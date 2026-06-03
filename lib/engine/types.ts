@@ -53,6 +53,15 @@ export type EvidenceMapping = {
   confidence: number;
 };
 
+export type ExitAdvice = {
+  type: "pass" | "review";
+  cause?: string[];
+  exit_A?: string;
+  exit_B?: string;
+  note?: string;
+  msg?: string;
+};
+
 export type AnalysisResult = {
   caseId: string;
   riskScore: number;
@@ -61,8 +70,10 @@ export type AnalysisResult = {
   evidenceMappings: EvidenceMapping[];
   crossDocumentCount: number;
   involvedDocumentIds: string[];
+  isSingleDocumentRestatement: boolean;
   riskReasons: string[];
   recommendation: string;
+  exit: ExitAdvice;
   analyzedAt: string;
 };
 

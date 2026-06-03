@@ -6,13 +6,19 @@ export type ScoreResult = {
   involvedDocumentIds: string[];
   crossDocumentCount: number;
   isSingleDocumentRestatement: boolean;
+  comboReasons: string[];
 };
 
-/**
- * 핵심 원칙:
- * - 민감요소 개수보다 서로 다른 원문에서 온 정보가 결합되는지가 중요하다.
- * - 단일 원문 재표현이면 점수를 낮춘다.
- */
+// 문서: (TIME,LOC)→+20 / (TIME,LOC,FORCE)→+20 / (TIME,LOC,FORCE,VULN)→+30
+//       (LOC,MOVE)→+20 / (EQUIP,VULN)→+20 / doc>=5→+20 / doc>=3→+10
+const COMBO_RULES: { types: string[]; pts: number; reason: string }[] = [
+  { types: ["DATE_TIME", "LOCATION"],                                                  pts: 20, reason: "일시·위치 결합 → 시점·장소 특정" },
+  { types: ["DATE_TIME", "LOCATION", "PERSONNEL_SCALE"],                               pts: 20, reason: "일시·위치·병력 결합 → 작전 규모 노출" },
+  { types: ["DATE_TIME", "LOCATION", "PERSONNEL_SCALE", "VULNERABILITY"],              pts: 30, reason: "일시·위치·병력·취약점 결합 → 공격 가치 급상승" },
+  { types: ["LOCATION", "ROUTE"],                                                      pts: 20, reason: "위치·이동 결합 → 동선 추적" },
+  { types: ["EQUIPMENT_STATUS", "VULNERABILITY"],                                      pts: 20, reason: "장비·취약점 결합 → 표적 정보" },
+];
+
 export function scoreRisk(
   sensitiveElements: SensitiveElement[],
   totalDocumentCount: number
@@ -24,21 +30,20 @@ export function scoreRisk(
   const involvedDocumentIds = Array.from(allDocIds);
   const crossDocumentCount = involvedDocumentIds.length;
 
-  const has = (type: string) => typeSet.has(type as never);
-
   let score = 0;
+  const comboReasons: string[] = [];
 
-  // 조합 위험 점수 — 서로 다른 유형의 결합
-  if (has("DATE_TIME") && has("LOCATION") && has("PERSONNEL_SCALE")) score += 25;
-  if (has("ROUTE") && has("LOCATION")) score += 20;
-  if (has("EQUIPMENT_STATUS") && has("VULNERABILITY")) score += 25;
-  if (has("MISSION_OR_ACTIVITY") && has("PERSONNEL_SCALE")) score += 10;
+  for (const rule of COMBO_RULES) {
+    if (rule.types.every((t) => typeSet.has(t as never))) {
+      score += rule.pts;
+      comboReasons.push(rule.reason);
+    }
+  }
 
-  // 관여 문서 수에 따른 가중치
-  if (crossDocumentCount >= 3) score += 20;
-  if (crossDocumentCount >= 5) score += 30;
+  if (crossDocumentCount >= 5) score += 20;
+  else if (crossDocumentCount >= 3) score += 10;
 
-  // 단일 원문 재표현이면 감점
+  // 단일 원문 재표현 감점 (집적이 없으므로 위험 상승 없음)
   const isSingleDocumentRestatement =
     crossDocumentCount <= 1 && totalDocumentCount <= 1;
   if (isSingleDocumentRestatement) score -= 30;
@@ -56,5 +61,6 @@ export function scoreRisk(
     involvedDocumentIds,
     crossDocumentCount,
     isSingleDocumentRestatement,
+    comboReasons,
   };
 }
