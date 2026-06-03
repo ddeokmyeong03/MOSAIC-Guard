@@ -1,0 +1,9 @@
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+pydantic>=2.0.0
+
+# LLM_PROVIDER=anthropic 사용 시
+anthropic>=0.40.0
+
+# LLM_PROVIDER=local (온디바이스) 사용 시 — 필요할 때만 주석 해제
+llama-cpp-python>=0.3.0

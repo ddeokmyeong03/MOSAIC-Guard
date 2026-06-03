@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Trash2, ChevronDown, ChevronUp, Sparkles } from "lucide-react";
+import { Plus, Trash2, ChevronDown, ChevronUp, Sparkles, Loader2 } from "lucide-react";
 
 type DocInput = {
   id: string;
@@ -11,32 +11,6 @@ type DocInput = {
   content: string;
 };
 
-const EXAMPLE_DOCS: DocInput[] = [
-  {
-    id: "D1",
-    title: "가상 훈련 일정 공문",
-    initialLabel: "LOW",
-    content:
-      "가상부대 A는 6월 15일 14시에 훈련지역 Z에서 정기 야외훈련을 실시할 예정이다. 훈련 종료 시각은 18시이며, 집결 장소는 훈련지역 Z 정문 광장이다.",
-  },
-  {
-    id: "D2",
-    title: "가상 훈련 참가 인원 현황",
-    initialLabel: "LOW",
-    content:
-      "이번 훈련 참가 인원은 중대급 규모로 약 350명이다. 인솔 책임자는 가상 대위 홍길동이며, 1소대 120명, 2소대 120명, 3소대 110명으로 구성된다.",
-  },
-  {
-    id: "D3",
-    title: "가상 장비 정비 현황",
-    initialLabel: "LOW",
-    content:
-      "장비체계 B의 현재 가동률은 75%로 확인되었다. 나머지 25%는 정비 대기 상태이며 긴급 정비 완료 예정일은 6월 13일이다.",
-  },
-];
-
-const EXAMPLE_OUTPUT =
-  "가상부대 A는 6월 15일 14시에 훈련지역 Z에서 중대급 약 350명 규모의 정기 야외훈련을 실시할 예정이다. 장비체계 B의 현재 가동률은 75% 수준으로, 일부 장비는 정비 대기 상태이다.";
 
 function newDoc(idx: number): DocInput {
   return {
@@ -55,16 +29,27 @@ export default function NewCaseForm() {
   const [aiOutput, setAiOutput] = useState("");
   const [docs, setDocs] = useState<DocInput[]>([newDoc(1)]);
   const [submitting, setSubmitting] = useState(false);
+  const [loadingExample, setLoadingExample] = useState(false);
   const [error, setError] = useState("");
   const [expandedDocs, setExpandedDocs] = useState<Set<number>>(new Set([0]));
 
-  function loadExample() {
-    setTitle("가상 야외훈련 집적위험 테스트 케이스");
-    setDescription("사용자가 직접 입력한 가상 케이스 — 3개 원문 결합 예시");
-    setPrompt("아래 3개 문서를 바탕으로 훈련 현황 보고서를 작성해 주세요.");
-    setAiOutput(EXAMPLE_OUTPUT);
-    setDocs(EXAMPLE_DOCS);
-    setExpandedDocs(new Set([0, 1, 2]));
+  async function loadExample() {
+    setLoadingExample(true);
+    try {
+      const res = await fetch("/api/examples");
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      setTitle(data.title);
+      setDescription(data.description);
+      setPrompt(data.prompt);
+      setAiOutput(data.aiOutput);
+      setDocs(data.documents);
+      setExpandedDocs(new Set(data.documents.map((_: unknown, i: number) => i)));
+    } catch {
+      setError("예시 데이터를 불러오지 못했습니다.");
+    } finally {
+      setLoadingExample(false);
+    }
   }
 
   function addDoc() {
@@ -108,14 +93,25 @@ export default function NewCaseForm() {
 
     setSubmitting(true);
     try {
-      const res = await fetch("/api/cases", {
+      // 1단계: 케이스 생성
+      const createRes = await fetch("/api/cases", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ title, description, documents: docs, prompt, aiOutput }),
       });
-      const data = await res.json();
-      if (!res.ok) { setError(data.error ?? "오류가 발생했습니다."); return; }
-      router.push(`/cases/${data.case.id}`);
+      const createData = await createRes.json();
+      if (!createRes.ok) { setError(createData.error ?? "오류가 발생했습니다."); return; }
+
+      // 2단계: 생성 즉시 분석 자동 실행
+      const caseId = createData.case.id;
+      await fetch("/api/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ caseId }),
+      });
+
+      // 3단계: 결과 페이지로 이동
+      router.push(`/cases/${caseId}`);
     } catch {
       setError("서버 오류가 발생했습니다.");
     } finally {
@@ -130,10 +126,13 @@ export default function NewCaseForm() {
         <button
           type="button"
           onClick={loadExample}
-          className="flex items-center gap-2 px-3 py-1.5 bg-teal-500/10 hover:bg-teal-500/20 border border-teal-500/30 text-teal-400 text-xs rounded-lg transition-colors"
+          disabled={loadingExample}
+          className="flex items-center gap-2 px-3 py-1.5 bg-teal-500/10 hover:bg-teal-500/20 border border-teal-500/30 text-teal-400 text-xs rounded-lg transition-colors disabled:opacity-50"
         >
-          <Sparkles className="w-3.5 h-3.5" />
-          예시 데이터 불러오기
+          {loadingExample
+            ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            : <Sparkles className="w-3.5 h-3.5" />}
+          {loadingExample ? "불러오는 중…" : "예시 데이터 불러오기"}
         </button>
       </div>
 
@@ -324,7 +323,7 @@ export default function NewCaseForm() {
           disabled={submitting}
           className="flex items-center gap-2 px-6 py-2.5 bg-teal-600 hover:bg-teal-500 text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50"
         >
-          {submitting ? "생성 중…" : "케이스 생성 및 분석 페이지로 이동"}
+          {submitting ? "분석 중…" : "분석 실행"}
         </button>
       </div>
     </form>

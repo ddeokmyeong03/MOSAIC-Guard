@@ -1,10 +1,11 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Render 등 외부 배포 환경에서 텔레메트리 비활성화
   env: {
     NEXT_TELEMETRY_DISABLED: "1",
   },
+  // 폐쇄망 배포용 standalone 빌드 — Node.js만 있으면 실행 가능
+  output: "standalone",
 };
 
 export default nextConfig;

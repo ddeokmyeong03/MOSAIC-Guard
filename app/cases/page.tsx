@@ -1,6 +1,6 @@
 import AppShell from "@/components/layout/AppShell";
 import Link from "next/link";
-import { caseStore } from "@/lib/data/caseStore";
+import type { MosaicCase } from "@/lib/engine/types";
 import { ChevronRight, FileText } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -12,8 +12,11 @@ function RiskBadge({ level }: { level?: string }) {
   return <span className="badge-low">LOW</span>;
 }
 
-export default function CasesPage() {
-  const cases = caseStore.getAll();
+export default async function CasesPage() {
+  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";
+  const res = await fetch(`${baseUrl}/api/cases`, { cache: "no-store" });
+  const data = await res.json();
+  const cases: MosaicCase[] = data.cases ?? [];
 
   return (
     <AppShell>
