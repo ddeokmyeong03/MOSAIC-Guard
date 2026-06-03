@@ -24,6 +24,11 @@ models/
 # ── 릴리스 패키지 ─────────────────────────────────────
 release/
 
+# ── Nginx 인증서 (민감 파일 — git 비포함) ─────────────
+nginx/certs/*.crt
+nginx/certs/*.key
+nginx/certs/*.pem
+
 # ── OS / 에디터 ───────────────────────────────────────
 .DS_Store
 Thumbs.db

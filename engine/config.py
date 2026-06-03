@@ -23,5 +23,7 @@ LLM_N_CTX: int = int(os.getenv("LLM_N_CTX", "4096"))
 LLM_N_GPU_LAYERS: int = int(os.getenv("LLM_N_GPU_LAYERS", "0"))  # 0 = CPU only
 
 # ─── 서버 설정 ───────────────────────────────────────
-ENGINE_HOST: str = os.getenv("ENGINE_HOST", "0.0.0.0")
+# A안 보안 원칙: 기본값 127.0.0.1 (루프백만 Listen, 외부 접근 차단)
+# B안 공용 서버 전환 시: ENGINE_HOST=0.0.0.0 으로 변경
+ENGINE_HOST: str = os.getenv("ENGINE_HOST", "127.0.0.1")
 ENGINE_PORT: int = int(os.getenv("ENGINE_PORT", "8000"))

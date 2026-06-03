@@ -55,6 +55,19 @@ fi
 cp start.sh start.bat "$RELEASE_DIR/"
 cp engine/.env.example "$RELEASE_DIR/engine/.env.example"
 
+# Nginx 설정 (인증서 제외 — 배포 시 현장에서 발급)
+mkdir -p "$RELEASE_DIR/nginx/certs"
+cp nginx/nginx.conf "$RELEASE_DIR/nginx/"
+cp nginx/generate_cert.sh nginx/generate_cert.bat "$RELEASE_DIR/nginx/"
+touch "$RELEASE_DIR/nginx/certs/.gitkeep"
+echo "      → nginx/ 설정 포함 (인증서는 현장 발급 후 certs/ 에 배치)"
+
+# 서비스 등록 스크립트
+cp scripts/install_service_windows.bat "$RELEASE_DIR/scripts/"   2>/dev/null || true
+cp scripts/uninstall_service_windows.bat "$RELEASE_DIR/scripts/" 2>/dev/null || true
+cp scripts/install_service_linux.sh "$RELEASE_DIR/scripts/"      2>/dev/null || true
+mkdir -p "$RELEASE_DIR/scripts"
+
 # 설치 가이드
 cat > "$RELEASE_DIR/설치가이드.txt" << 'EOF'
 ========================================
@@ -64,28 +77,42 @@ MOSAIC-Guard v1.0 설치 가이드
 [ 사전 요구사항 ]
   - Python 3.10 이상  (PATH 등록 필수)
   - Node.js 20 이상
+  - Nginx (HTTPS 적용 시)
 
 [ 폴더 구조 ]
   engine/    Python 분석 엔진
   dashboard/ 웹 대시보드 (Next.js standalone)
   models/    온디바이스 LLM 모델 파일
+  nginx/     HTTPS 리버스 프록시 설정
+  scripts/   서비스 등록 스크립트
 
-[ 실행 방법 ]
-  Windows: start.bat 더블클릭
-  Linux  : bash start.sh
+[ 빠른 실행 (개발/테스트) ]
+  Windows: start.bat 더블클릭  → http://localhost:3000
+  Linux  : bash start.sh       → http://localhost:3000
 
-  → 브라우저에서 http://localhost:3000 접속
+[ HTTPS 설정 (국방망 반입 필수) ]
+  1. 인증서 준비
+     - 부대 CA 발급 인증서: server.crt, server.key → nginx\certs\ 에 복사
+     - 테스트용 자체 서명:  nginx\generate_cert.bat 실행
+  2. Nginx 설치
+     - Windows: nginx.org/en/download.html → nginx\ 폴더에 압축 해제
+     - Linux  : sudo apt install nginx
+  3. start.bat 재실행 → https://localhost 접속
 
-[ LLM 모드 확인 ]
-  models/ 폴더에 .gguf 파일이 있으면 → 온디바이스 LLM 사용
-  models/ 폴더가 비어있으면          → 규칙 기반 only (LLM 없음)
+[ Windows 서비스 등록 (CMD 창 없이 백그라운드 실행) ]
+  1. NSSM 다운로드: nssm.cc/download → tools\nssm.exe 에 저장
+  2. scripts\install_service_windows.bat 관리자 권한 실행
+  → OS 부팅 시 자동 시작, CMD 창 없음
 
-  LLM 모드 변경 시 engine/.env 파일 수정:
-    LLM_PROVIDER=local   (온디바이스)
-    LLM_PROVIDER=none    (규칙 기반 only)
-    LLM_MODEL_PATH=../models/파일명.gguf
+[ Linux systemd 서비스 등록 ]
+  sudo bash scripts/install_service_linux.sh
 
-[ 완전 오프라인 패키지인 경우 ]
+[ LLM 모드 설정 ]
+  engine\.env 파일 수정:
+    LLM_PROVIDER=local  + LLM_MODEL_PATH=../models/파일명.gguf
+    LLM_PROVIDER=none   (규칙 기반 only)
+
+[ 완전 오프라인 패키지 ]
   engine/wheels/ 폴더가 있으면 인터넷 없이 자동 설치됩니다.
 
 ========================================
